@@ -61,10 +61,19 @@ export default function SignupPage() {
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Signup Error:', error);
+      let description = "An unexpected error occurred. Please try again.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email is already registered. Please try logging in.";
+      } else if (error.code === 'auth/weak-password') {
+        description = "The password is too weak. Please choose a stronger password.";
+      } else if (error.code === 'auth/invalid-email') {
+        description = "Please enter a valid email address.";
+      }
+      
       toast({
         variant: 'destructive',
-        title: 'Uh oh! Something went wrong.',
-        description: error.message || 'Could not create account.',
+        title: 'Signup Failed',
+        description: description,
       });
     }
   };
