@@ -13,6 +13,7 @@ import { initiateEmailSignIn } from '@/firebase/non-blocking-login';
 import { useAuth as useFirebaseAuth } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
   const { setRole, setName } = useAuth();
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const auth = useFirebaseAuth();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (user && !isUserLoading) {
@@ -34,7 +36,17 @@ export default function LoginPage() {
     const password = formData.get('password') as string;
 
     if (auth) {
-      initiateEmailSignIn(auth, email, password);
+      initiateEmailSignIn(auth, email, password, (error) => {
+        let description = 'An unexpected error occurred. Please try again.';
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+          description = 'Invalid email or password. Please check your credentials and try again.';
+        }
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description,
+        });
+      });
     }
   };
 
