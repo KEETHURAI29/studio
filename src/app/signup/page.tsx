@@ -1,28 +1,72 @@
 'use client';
 
 import Link from 'next/link';
-import { useAuth } from '@/hooks/use-auth';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Heart } from 'lucide-react';
-import type { User } from '@/context/auth-context';
+import type { UserRole } from '@/hooks/use-auth-store';
+import { useAuth as useFirebaseAuth } from '@/firebase';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { setDocumentNonBlocking } from '@/firebase';
 
 export default function SignupPage() {
-  const { login } = useAuth();
+  const auth = useFirebaseAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!auth || !firestore) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Firebase not initialized. Please try again later.',
+      });
+      return;
+    }
+
     const formData = new FormData(event.currentTarget);
     const name = formData.get('name') as string;
     const email = formData.get('email') as string;
-    const role = formData.get('role') as User['role'];
-    
-    // In a real app, you'd create a new user in Firebase.
-    // Here, we just log them in directly to simulate account creation.
-    login({ name, email, role });
+    const password = formData.get('password') as string;
+    const role = formData.get('role') as UserRole;
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      await updateProfile(user, { displayName: name });
+      
+      const userDocRef = doc(firestore, 'users', user.uid);
+      setDocumentNonBlocking(userDocRef, {
+        uid: user.uid,
+        name,
+        email,
+        role,
+      }, {});
+
+      toast({
+        title: 'Account Created',
+        description: 'You have successfully signed up.',
+      });
+
+      router.push('/dashboard');
+    } catch (error: any) {
+      console.error('Signup Error:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Uh oh! Something went wrong.',
+        description: error.message || 'Could not create account.',
+      });
+    }
   };
 
   return (

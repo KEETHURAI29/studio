@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Siren, ShieldCheck, Activity, Bell } from 'lucide-react';
 import { EmergencyModal } from '@/components/emergency-modal';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 
 export function ElderlyDashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [lastCheckIn, setLastCheckIn] = useState<Date | null>(null);
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
 
   const handleEmergency = () => {
@@ -39,7 +39,7 @@ export function ElderlyDashboard() {
   return (
     <>
       <div className="space-y-4">
-        <h2 className="text-3xl font-headline font-bold">Welcome, {user?.name}!</h2>
+        <h2 className="text-3xl font-headline font-bold">Welcome, {user?.displayName}!</h2>
         <p className="text-muted-foreground">Your safety is our priority. Use these tools when you need help.</p>
       </div>
       <div className="grid gap-6 mt-8 md:grid-cols-2 lg:grid-cols-3">

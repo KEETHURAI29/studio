@@ -4,17 +4,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { AlertTriangle, MapPin, User, Clock } from 'lucide-react';
 import { LocationMap } from '@/components/location-map';
 import { InactivityDetector } from '@/components/inactivity-detector';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 export function CaregiverDashboard() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const elderlyUserName = "Jane Doe"; // Mock data
 
   return (
     <div className="space-y-8">
       <div>
-        <h2 className="text-3xl font-headline font-bold">Welcome, {user?.name}!</h2>
+        <h2 className="text-3xl font-headline font-bold">Welcome, {user?.displayName}!</h2>
         <p className="text-muted-foreground">
           You are monitoring <span className="font-semibold">{elderlyUserName}</span>.
         </p>
@@ -73,7 +73,7 @@ export function CaregiverDashboard() {
                 <CardDescription>
                    AI-powered check for unusual inactivity.
                 </CardDescription>
-            </CardHeader>
+            </Header>
             <CardContent>
                 <InactivityDetector />
             </CardContent>
