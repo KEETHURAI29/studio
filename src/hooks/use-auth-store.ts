@@ -15,7 +15,7 @@ interface AuthState {
 
 const useAuthStore = create<AuthState>((set) => ({
   name: null,
-  role: null,
+  role: 'elderly', // default role
   setName: (name) => set({ name }),
   setRole: (role) => set({ role }),
 }));
@@ -28,12 +28,17 @@ export const useAuth = () => {
   useEffect(() => {
     const fetchUserRole = async () => {
       if (user && firestore) {
-        const userDocRef = doc(firestore, 'users', user.uid);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          setRole(userData.role);
-          setName(userData.name);
+        try {
+            const userDocRef = doc(firestore, 'users', user.uid);
+            const userDoc = await getDoc(userDocRef);
+            if (userDoc.exists()) {
+              const userData = userDoc.data();
+              setRole(userData.role);
+              setName(userData.name);
+            }
+        } catch (e) {
+            // This can happen if the user is authenticated but their user document hasn't been created yet.
+            // We can ignore this error for now.
         }
       }
     };
