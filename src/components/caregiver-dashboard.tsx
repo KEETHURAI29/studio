@@ -73,7 +73,7 @@ export function CaregiverDashboard() {
                 <CardDescription>
                    AI-powered check for unusual inactivity.
                 </CardDescription>
-            </Header>
+            </CardHeader>
             <CardContent>
                 <InactivityDetector />
             </CardContent>
