@@ -1,0 +1,204 @@
+/**
+ * @file firestore.rules
+ * @description Security rules for a fall detection and elderly care application.
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a strict, user-centric ownership model where all data is private
+ * and controlled by the elderly user. The primary goal is to ensure that an individual's
+ * sensitive health and personal data can only be accessed and managed by that individual.
+ *
+ * ## Data Structure
+ * The entire data model is hierarchical, with all collections nested under the top-level
+ * `/elderly_user_profiles/{elderlyUserId}` collection. This structure creates a secure
+ * data silo for each user, making ownership checks simple and efficient.
+ *
+ * ## Key Security Decisions
+ * - **Strict Ownership**: All access is gated by matching the authenticated user's ID
+ *   (`request.auth.uid`) with the `elderlyUserId` in the document path.
+ * - **No Public Access**: There are no publicly readable or writable collections. All
+ *   operations require user authentication.
+ * - **No Top-Level Listing**: Listing of the top-level `elderly_user_profiles` collection
+ *   is explicitly disallowed to prevent enumeration of all users on the platform.
+ * - **Caregiver Access**: This ruleset does not grant caregivers direct read or write
+ *   access to the database. It is assumed that notifications to caregivers are handled
+ *   by a trusted backend service (e.g., Cloud Functions) that is triggered by events,
+ *   rather than direct client-side access from a caregiver's app. This is the most
+ *   secure default posture.
+ *
+ * ## Denormalization for Authorization
+ * To ensure fast and simple authorization checks, the `elderlyUserId` is denormalized
+ * (copied) onto every document within a user's data tree. This avoids slow and costly
+ * `get()` calls in security rules, making the system more performant and secure.
+ * For example, a rule on `/.../caregiver_profiles/{caregiverId}` can directly check
+ * `resource.data.elderlyUserId` instead of reading the parent user profile.
+ *
+ * ## Structural Segregation
+ * Data is naturally segregated by user ID. All documents within a user's subcollections
+ * (e.g., `caregiver_profiles`, `fall_detection_events`) share the same security context,
+ * allowing for safe and efficient `list` operations by the data owner.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for establishing document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks for ownership on existing documents.
+     * Used for safe read, update, and delete operations.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // --- Create Operation Helpers ---
+
+    /**
+     * @description Validates that the new ElderlyUserProfile document contains an 'id' field
+     * matching the user's auth UID.
+     */
+    function hasValidUserProfileData(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * @description Validates that a new document in a user's subcollection contains an
+     * 'elderlyUserId' field that correctly references the parent user.
+     */
+    function hasValidSubcollectionData(userId) {
+      return request.resource.data.elderlyUserId == userId;
+    }
+
+    /**
+     * @description Validates that a new EmergencyAlert document contains fields that correctly
+     * reference its parent fall detection event and elderly user.
+     * Note: This rule assumes 'elderlyUserId' is denormalized onto the EmergencyAlert document
+     * for authorization independence, even if not explicitly in the base schema.
+     */
+    function hasValidAlertData(userId, fallDetectionEventId) {
+      let incomingData = request.resource.data;
+      return incomingData.elderlyUserId == userId
+          && incomingData.fallDetectionEventId == fallDetectionEventId;
+    }
+
+
+    // --- Update Operation Helpers ---
+
+    /**
+     * @description Enforces immutability of the 'id' field for a user profile.
+     * This prevents re-assigning a profile to a different user.
+     */
+    function isImmutableUserId() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * @description Enforces immutability of the 'elderlyUserId' field in subcollection documents.
+     * This prevents moving a sub-document (like a caregiver) to a different user.
+     */
+    function isImmutableElderlyUserId() {
+      return request.resource.data.elderlyUserId == resource.data.elderlyUserId;
+    }
+
+    /**
+     * @description Enforces immutability for foreign key fields in an EmergencyAlert.
+     */
+    function isImmutableAlertIds() {
+      return request.resource.data.elderlyUserId == resource.data.elderlyUserId
+          && request.resource.data.fallDetectionEventId == resource.data.fallDetectionEventId;
+    }
+
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Rules for an elderly user's own profile document.
+     * @path /elderly_user_profiles/{elderlyUserId}
+     * @allow (create) An authenticated user creating their own profile document, where the document ID matches their auth UID.
+     * @deny (get) An authenticated user trying to read another user's profile.
+     * @principle Restricts access to a user's own root document and prevents user enumeration.
+     */
+    match /elderly_user_profiles/{elderlyUserId} {
+      allow get: if isExistingOwner(elderlyUserId);
+      allow list: if false;
+      allow create: if isOwner(elderlyUserId) && hasValidUserProfileData(elderlyUserId);
+      allow update: if isExistingOwner(elderlyUserId) && isImmutableUserId();
+      allow delete: if isExistingOwner(elderlyUserId);
+
+      /**
+       * @description Rules for managing caregivers associated with an elderly user.
+       * @path /elderly_user_profiles/{elderlyUserId}/caregiver_profiles/{caregiverId}
+       * @allow (create) The elderly user adding a new caregiver profile to their own account.
+       * @deny (list) User 'A' trying to list the caregivers for User 'B'.
+       * @principle Enforces document ownership for all operations within a user's data tree.
+       */
+      match /caregiver_profiles/{caregiverId} {
+        allow get, list: if isOwner(elderlyUserId);
+        allow create: if isOwner(elderlyUserId) && hasValidSubcollectionData(elderlyUserId);
+        allow update: if isExistingOwner(elderlyUserId) && isImmutableElderlyUserId();
+        allow delete: if isExistingOwner(elderlyUserId);
+      }
+
+      /**
+       * @description Rules for managing fall detection events for an elderly user.
+       * @path /elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}
+       * @allow (get) The elderly user reading details of one of their past fall events.
+       * @deny (create) User 'A' trying to create a fall event for User 'B'.
+       * @principle Enforces document ownership for all operations within a user's data tree.
+       */
+      match /fall_detection_events/{fallDetectionEventId} {
+        allow get, list: if isOwner(elderlyUserId);
+        allow create: if isOwner(elderlyUserId) && hasValidSubcollectionData(elderlyUserId);
+        allow update: if isExistingOwner(elderlyUserId) && isImmutableElderlyUserId();
+        allow delete: if isExistingOwner(elderlyUserId);
+
+        /**
+         * @description Rules for emergency alerts triggered by a specific fall detection event.
+         * @path /elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}/emergency_alerts/{emergencyAlertId}
+         * @allow (create) The elderly user's device/app creating an alert related to their own fall event.
+         * @deny (update) User 'A' trying to modify an emergency alert for User 'B'.
+         * @principle Validates relational integrity by ensuring alerts are correctly nested under the parent user and event.
+         */
+        match /emergency_alerts/{emergencyAlertId} {
+          allow get, list: if isOwner(elderlyUserId);
+          allow create: if isOwner(elderlyUserId) && hasValidAlertData(elderlyUserId, fallDetectionEventId);
+          allow update: if isExistingOwner(elderlyUserId) && isImmutableAlertIds();
+          allow delete: if isExistingOwner(elderlyUserId);
+        }
+      }
+
+      /**
+       * @description Rules for managing inactivity events for an elderly user.
+       * @path /elderly_user_profiles/{elderlyUserId}/inactivity_events/{inactivityEventId}
+       * @allow (list) The elderly user listing all of their own inactivity events.
+       * @deny (delete) Any user trying to delete an inactivity event for another user.
+       * @principle Enforces document ownership for all operations within a user's data tree.
+       */
+      match /inactivity_events/{inactivityEventId} {
+        allow get, list: if isOwner(elderlyUserId);
+        allow create: if isOwner(elderlyUserId) && hasValidSubcollectionData(elderlyUserId);
+        allow update: if isExistingOwner(elderlyUserId) && isImmutableElderlyUserId();
+        allow delete: if isExistingOwner(elderlyUserId);
+      }
+    }
+  }
+}

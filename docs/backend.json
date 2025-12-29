@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "ElderlyUserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ElderlyUserProfile",
+      "type": "object",
+      "description": "Represents the profile of an elderly user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Elderly User Profile."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the elderly user."
+        },
+        "age": {
+          "type": "number",
+          "description": "The age of the elderly user."
+        },
+        "medicalNotes": {
+          "type": "string",
+          "description": "Optional medical notes for the elderly user."
+        },
+        "emergencyPhoneNumber": {
+          "type": "string",
+          "description": "Emergency phone number for the elderly user."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "age",
+        "emergencyPhoneNumber"
+      ]
+    },
+    "CaregiverProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CaregiverProfile",
+      "type": "object",
+      "description": "Represents the profile of a caregiver.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Caregiver Profile."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the caregiver."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The phone number of the caregiver."
+        },
+        "relationship": {
+          "type": "string",
+          "description": "The relationship of the caregiver to the elderly user."
+        },
+        "elderlyUserId": {
+          "type": "string",
+          "description": "Reference to ElderlyUserProfile. (Relationship: ElderlyUserProfile 1:N CaregiverProfile)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "phoneNumber",
+        "relationship",
+        "elderlyUserId"
+      ]
+    },
+    "FallDetectionEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FallDetectionEvent",
+      "type": "object",
+      "description": "Represents a fall detection event.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Fall Detection Event."
+        },
+        "elderlyUserId": {
+          "type": "string",
+          "description": "Reference to ElderlyUserProfile. (Relationship: ElderlyUserProfile 1:N FallDetectionEvent)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of the fall detection event.",
+          "format": "date-time"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "The latitude of the fall detection event."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "The longitude of the fall detection event."
+        },
+        "sosTriggered": {
+          "type": "boolean",
+          "description": "Indicates whether an SOS was triggered after the fall detection."
+        }
+      },
+      "required": [
+        "id",
+        "elderlyUserId",
+        "timestamp",
+        "latitude",
+        "longitude",
+        "sosTriggered"
+      ]
+    },
+    "EmergencyAlert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "EmergencyAlert",
+      "type": "object",
+      "description": "Represents an emergency alert sent to caregivers.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Emergency Alert."
+        },
+        "fallDetectionEventId": {
+          "type": "string",
+          "description": "Reference to FallDetectionEvent. (Relationship: FallDetectionEvent 1:N EmergencyAlert)"
+        },
+        "caregiverId": {
+          "type": "string",
+          "description": "Reference to CaregiverProfile. (Relationship: CaregiverProfile 1:N EmergencyAlert)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp when the emergency alert was sent.",
+          "format": "date-time"
+        },
+        "message": {
+          "type": "string",
+          "description": "The message sent in the emergency alert."
+        },
+        "locationUrl": {
+          "type": "string",
+          "description": "URL of the location of the Elderly User at the time of the emergency alert.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "fallDetectionEventId",
+        "caregiverId",
+        "timestamp",
+        "message",
+        "locationUrl"
+      ]
+    },
+    "InactivityEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "InactivityEvent",
+      "type": "object",
+      "description": "Represents an inactivity detection event.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Inactivity Event."
+        },
+        "elderlyUserId": {
+          "type": "string",
+          "description": "Reference to ElderlyUserProfile. (Relationship: ElderlyUserProfile 1:N InactivityEvent)"
+        },
+        "startTimestamp": {
+          "type": "string",
+          "description": "The timestamp when the inactivity period started.",
+          "format": "date-time"
+        },
+        "endTimestamp": {
+          "type": "string",
+          "description": "The timestamp when the inactivity period ended (or is still ongoing).",
+          "format": "date-time"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "The latitude during the inactivity event."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "The longitude during the inactivity event."
+        },
+        "notificationSent": {
+          "type": "boolean",
+          "description": "Indicates whether a notification was sent to the caregiver for this inactivity event."
+        }
+      },
+      "required": [
+        "id",
+        "elderlyUserId",
+        "startTimestamp",
+        "endTimestamp",
+        "latitude",
+        "longitude",
+        "notificationSent"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/elderly_user_profiles/{elderlyUserId}",
+        "definition": {
+          "entityName": "ElderlyUserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/ElderlyUserProfile"
+          },
+          "description": "Stores ElderlyUserProfile data. Uses path-based ownership, ensuring only the authenticated user can access their own profile.",
+          "params": [
+            {
+              "name": "elderlyUserId",
+              "description": "The unique identifier for the Elderly User Profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/elderly_user_profiles/{elderlyUserId}/caregiver_profiles/{caregiverId}",
+        "definition": {
+          "entityName": "CaregiverProfile",
+          "schema": {
+            "$ref": "#/backend/entities/CaregiverProfile"
+          },
+          "description": "Stores CaregiverProfile data. Includes denormalized 'elderlyUserId' for authorization independence.",
+          "params": [
+            {
+              "name": "elderlyUserId",
+              "description": "The unique identifier for the Elderly User Profile."
+            },
+            {
+              "name": "caregiverId",
+              "description": "The unique identifier for the Caregiver Profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}",
+        "definition": {
+          "entityName": "FallDetectionEvent",
+          "schema": {
+            "$ref": "#/backend/entities/FallDetectionEvent"
+          },
+          "description": "Stores FallDetectionEvent data. Includes denormalized 'elderlyUserId' for authorization independence.",
+          "params": [
+            {
+              "name": "elderlyUserId",
+              "description": "The unique identifier for the Elderly User Profile."
+            },
+            {
+              "name": "fallDetectionEventId",
+              "description": "The unique identifier for the Fall Detection Event."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}/emergency_alerts/{emergencyAlertId}",
+        "definition": {
+          "entityName": "EmergencyAlert",
+          "schema": {
+            "$ref": "#/backend/entities/EmergencyAlert"
+          },
+          "description": "Stores EmergencyAlert data. Includes denormalized 'elderlyUserId' and 'fallDetectionEventId' for authorization independence.",
+          "params": [
+            {
+              "name": "elderlyUserId",
+              "description": "The unique identifier for the Elderly User Profile."
+            },
+            {
+              "name": "fallDetectionEventId",
+              "description": "The unique identifier for the Fall Detection Event."
+            },
+            {
+              "name": "emergencyAlertId",
+              "description": "The unique identifier for the Emergency Alert."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/elderly_user_profiles/{elderlyUserId}/inactivity_events/{inactivityEventId}",
+        "definition": {
+          "entityName": "InactivityEvent",
+          "schema": {
+            "$ref": "#/backend/entities/InactivityEvent"
+          },
+          "description": "Stores InactivityEvent data. Includes denormalized 'elderlyUserId' for authorization independence.",
+          "params": [
+            {
+              "name": "elderlyUserId",
+              "description": "The unique identifier for the Elderly User Profile."
+            },
+            {
+              "name": "inactivityEventId",
+              "description": "The unique identifier for the Inactivity Event."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure a secure, scalable, and easily debuggable application for elderly safety and fall detection. It prioritizes authorization independence by denormalizing relevant authorization data, thus avoiding `get()` calls in security rules. This approach supports atomic operations and simplifies debugging. Structural segregation ensures that collections have homogeneous security postures, making rules more straightforward. Access modeling uses path-based ownership for private user data and membership maps for collaborative access, promoting consistency. Here's a breakdown:\n\n*   **/elderly_user_profiles/{elderlyUserId}**: Stores ElderlyUserProfile data. This collection uses path-based ownership, ensuring only the authenticated user (elderly user) can access their own profile.\n*   **/elderly_user_profiles/{elderlyUserId}/caregiver_profiles/{caregiverId}**: Stores CaregiverProfile data.  The `elderlyUserId` is denormalized into each CaregiverProfile document.  This enables security rules to validate that the caregiver belongs to the elderly user without needing to perform a `get()` request. This enforces the ElderlyUserProfile 1:N CaregiverProfile relationship.\n*   **/elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}**: Stores FallDetectionEvent data, with the `elderlyUserId` denormalized into each document. This collection structure ensures that only the authorized user can access FallDetectionEvent data.\n*   **/elderly_user_profiles/{elderlyUserId}/fall_detection_events/{fallDetectionEventId}/emergency_alerts/{emergencyAlertId}**: Stores EmergencyAlert data. The `elderlyUserId` and `fallDetectionEventId` are denormalized into each EmergencyAlert document. This nested structure and denormalization enables secure, independent access to emergency alerts associated with specific fall detection events for an elderly user.\n*   **/elderly_user_profiles/{elderlyUserId}/inactivity_events/{inactivityEventId}**: Stores InactivityEvent data, again with the `elderlyUserId` denormalized. This structure maintains a clear ownership and access pattern for inactivity events.\n\nThis structure facilitates simple and robust security rules by:\n\n*   **Authorization Independence:**  Each subcollection includes the `elderlyUserId` which makes the security rules simpler since it does not depend on fetching data from parent documents.\n*   **QAPs (Rules Are Not Filters):** The structure enables secure `list` operations by ensuring each collection contains data with similar access control requirements. Listing `caregiver_profiles` is secure because each document inherently belongs to the `elderlyUserId` in the path.\n"
+  }
+}
