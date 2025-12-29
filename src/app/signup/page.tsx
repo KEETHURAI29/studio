@@ -11,10 +11,9 @@ import { Heart } from 'lucide-react';
 import type { UserRole } from '@/hooks/use-auth-store';
 import { useAuth as useFirebaseAuth } from '@/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking } from '@/firebase';
 
 export default function SignupPage() {
   const auth = useFirebaseAuth();
@@ -38,6 +37,9 @@ export default function SignupPage() {
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
     const role = formData.get('role') as UserRole;
+    const age = formData.get('age') as string;
+    const emergencyPhoneNumber = formData.get('emergencyPhoneNumber') as string;
+    const relationship = formData.get('relationship') as string;
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -45,13 +47,29 @@ export default function SignupPage() {
 
       await updateProfile(user, { displayName: name });
       
-      const userDocRef = doc(firestore, 'users', user.uid);
-      setDocumentNonBlocking(userDocRef, {
-        uid: user.uid,
-        name,
-        email,
-        role,
-      }, {});
+      if (role === 'elderly') {
+        const userDocRef = doc(firestore, 'elderly_user_profiles', user.uid);
+        setDocumentNonBlocking(userDocRef, {
+          id: user.uid,
+          name,
+          email,
+          age: parseInt(age, 10),
+          emergencyPhoneNumber,
+        }, { merge: true });
+      } else {
+        // This assumes a logged-in elderly user is adding a caregiver.
+        // For a standalone caregiver signup, a different flow to link to an elderly user would be needed.
+        // For now, we will create a placeholder. The user ID to link to would come from auth state.
+        // This part of the logic will need to be more robust in a real application.
+        const caregiverDocRef = doc(firestore, 'caregiver_profiles', user.uid);
+        setDocumentNonBlocking(caregiverDocRef, {
+            id: user.uid,
+            name,
+            phoneNumber: user.phoneNumber || '', // Or a dedicated field from form
+            relationship: relationship,
+            elderlyUserId: 'unknown', // This needs to be assigned correctly
+        }, { merge: true });
+      }
 
       toast({
         title: 'Account Created',
@@ -60,14 +78,19 @@ export default function SignupPage() {
 
       router.push('/dashboard');
     } catch (error: any) {
-      console.error('Signup Error:', error);
-      let description = "An unexpected error occurred. Please try again.";
-      if (error.code === 'auth/email-already-in-use') {
-        description = "This email is already registered. Please try logging in.";
-      } else if (error.code === 'auth/weak-password') {
-        description = "The password is too weak. Please choose a stronger password.";
-      } else if (error.code === 'auth/invalid-email') {
-        description = "Please enter a valid email address.";
+      console.error('Signup Error:', error.code, error.message);
+      let description = "An unexpected error occurred during signup. Please try again.";
+      
+      switch (error.code) {
+        case 'auth/email-already-in-use':
+          description = "This email is already registered. Please try logging in instead.";
+          break;
+        case 'auth/weak-password':
+          description = "The password is too weak. Please choose a stronger password (at least 6 characters).";
+          break;
+        case 'auth/invalid-email':
+          description = "The email address is not valid. Please enter a valid email.";
+          break;
       }
       
       toast({
@@ -115,6 +138,18 @@ export default function SignupPage() {
                   <Label htmlFor="r2">Caregiver</Label>
                 </div>
               </RadioGroup>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="age">Age</Label>
+              <Input id="age" name="age" type="number" placeholder="75" required />
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="emergencyPhoneNumber">Emergency Phone Number</Label>
+              <Input id="emergencyPhoneNumber" name="emergencyPhoneNumber" type="tel" placeholder="555-123-4567" required />
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="relationship">Relationship to User (for Caregivers)</Label>
+              <Input id="relationship" name="relationship" type="text" placeholder="Son, Daughter, Friend, etc." />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
